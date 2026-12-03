@@ -237,6 +237,7 @@ td.r,th.r{text-align:right}
 .kv .v{color:var(--t1);font-weight:600}
 .kv .n{grid-column:2;color:var(--t4);font-size:11px;font-weight:400}
 .note{font-size:11px;color:var(--t4);padding:8px 12px 0}
+.lnk{color:var(--y)} .lnk:hover{color:var(--y2);text-decoration:underline}
 #diag{font-size:11px;color:var(--down);padding:6px 12px 10px;min-height:0}
 
 /* 규칙/헬스 */
@@ -296,9 +297,11 @@ body.stale main{opacity:.55;filter:grayscale(.6)}
   body[data-mv="trade"] #pBottom #paneTrades{display:block}
   body[data-mv="diag"] #pBottom #paneDev,
   body[data-mv="diag"] #pBottom #paneMacro,
-  body[data-mv="diag"] #pBottom #paneRules{display:block}
+  body[data-mv="diag"] #pBottom #paneRules,
+  body[data-mv="diag"] #pBottom #paneBtcBottom{display:block}
   body[data-mv="diag"] #pBottom #paneDev,
-  body[data-mv="diag"] #pBottom #paneMacro{border-bottom:1px solid var(--border)}
+  body[data-mv="diag"] #pBottom #paneMacro,
+  body[data-mv="diag"] #pBottom #paneRules{border-bottom:1px solid var(--border)}
 
   #tvHost{height:360px}
   .mstrip{display:flex}
@@ -326,6 +329,7 @@ body.stale main{opacity:.55;filter:grayscale(.6)}
   <nav class="hmenu-panel" id="hmenuPanel" aria-label="사이트 메뉴">
     <a href="index.html" class="hmenu-item active">대시보드</a>
     <a href="reports.html" class="hmenu-item">분석 리포트</a>
+    <a href="bottom.html" class="hmenu-item">BTC 바닥</a>
     <a href="index_legacy.html" class="hmenu-item">이전 대시보드</a>
   </nav>
 </div>
@@ -423,6 +427,7 @@ body.stale main{opacity:.55;filter:grayscale(.6)}
       <button class="tab" role="tab" aria-selected="false" data-pane="paneDev">라이브 vs 백테스트 <span class="cnt" id="devTabBadge"></span></button>
       <button class="tab" role="tab" aria-selected="false" data-pane="paneMacro">시장 지표</button>
       <button class="tab" role="tab" aria-selected="false" data-pane="paneRules">규칙 / 헬스</button>
+      <button class="tab" role="tab" aria-selected="false" data-pane="paneBtcBottom">BTC 바닥</button>
     </div>
 
     <!-- 포지션 -->
@@ -466,6 +471,16 @@ body.stale main{opacity:.55;filter:grayscale(.6)}
       <div class="pb"><div class="rules" id="rulesBody"></div></div>
       <div class="note">규칙: 일봉 레짐 게이트 → 진입 신호 → 단일 진입 · 보유 42봉 / 손절 −5% / 익절 +10%. 개입 없음.</div>
       <div id="diag"></div>
+    </div>
+
+    <!-- BTC 바닥 (별도 페이지 bottom.html · 데이터는 하루 1번 갱신) -->
+    <div class="pane" id="paneBtcBottom" role="tabpanel">
+      <div class="pb">
+        <div class="kv"><span class="k">내용</span><span class="v">BTC 바닥·탈출 지표 지도</span><span class="n">지표 18개 상태와 탈출·회복 단계 · 이 봇과 별개의 모니터링</span></div>
+        <div class="kv"><span class="k">갱신</span><span class="v">매일 09:15 JST</span><span class="n">하루 한 번 (전날 일봉 기준)</span></div>
+        <div class="kv"><span class="k">보기</span><span class="v"><a class="lnk" href="bottom.html">BTC 바닥 페이지 열기 →</a></span></div>
+      </div>
+      <div class="note">지표 모니터링이며 매매 권유가 아닙니다.</div>
     </div>
   </section>
 </main>

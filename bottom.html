@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>BTC 바닥 · 밥값 트레이더</title>
+<style>
+  /* reports.html과 같은 셸(종이빛 · OS 다크 추종). 본문은 BTC 지표 스냅샷 한 파일을 iframe으로 띄운다. */
+  :root{
+    --paper:#FAFAF8;
+    --card:#FFFFFF;
+    --ink:#1c1c1a;
+    --ink-2:#55534d;
+    --ink-3:#8f8d86;
+    --line:#E8E7E1;
+    --line-2:#F0EFEA;
+    --info:#2f6db3;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --paper:#141413;
+      --card:#1a1a19;
+      --ink:#f5f4ee;
+      --ink-2:#c3c2b7;
+      --ink-3:#8f8d84;
+      --line:#33322e;
+      --line-2:#2a2a27;
+      --info:#3987e5;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    font-family:var(--sans);color:var(--ink);background:var(--paper);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- 레이아웃: 얇은 머리줄 + 본문 iframe ---------- */
+  .bwrap{display:flex;flex-direction:column;height:100vh}
+  .bhead{
+    flex:0 0 auto;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;
+    padding:14px 20px 12px 56px;background:var(--card);border-bottom:1px solid var(--line);
+  }
+  .bhead h1{font-size:14px;font-weight:700;margin:0;letter-spacing:-.2px}
+  .bhead .sub{font-size:11px;color:var(--ink-3)}
+  .bhead .asof{font-size:11px;color:var(--ink-2);font-family:var(--mono)}
+  .bmain{flex:1 1 0;min-height:0;position:relative;background:var(--paper)}
+  .bmain iframe{width:100%;height:100%;border:none;display:block;background:var(--paper)}
+  .bempty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:100%;
+    color:var(--ink-3);font-size:12px;text-align:center;padding:0 24px}
+  .bempty b{color:var(--ink-2);font-size:13px}
+
+  /* ---------- 좌측 햄버거 메뉴 (전역 네비 · reports.html과 같은 규칙) ---------- */
+  .hmenu-trigger{
+    position:fixed;left:10px;top:10px;z-index:10000;
+    width:30px;height:30px;border:1px solid var(--line);border-radius:8px;
+    background:var(--card);color:var(--ink-3);font-size:14px;line-height:1;padding:0;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+    opacity:.55;transition:opacity .18s ease,box-shadow .18s ease;
+    box-shadow:0 1px 4px rgba(0,0,0,.08);
+  }
+  .hmenu-trigger:hover,.hmenu.open .hmenu-trigger{opacity:1}
+  .hmenu-panel{
+    position:fixed;left:0;top:0;height:100vh;width:196px;z-index:9999;
+    background:var(--card);border-right:1px solid var(--line);
+    box-shadow:3px 0 18px rgba(0,0,0,.10);
+    padding:54px 0 20px;display:flex;flex-direction:column;gap:2px;
+    transform:translateX(-100%);transition:transform .2s ease;
+  }
+  .hmenu.open .hmenu-panel{transform:translateX(0)}
+  .hmenu-item{
+    display:block;padding:10px 20px;font-size:12.5px;font-weight:500;
+    color:var(--ink-2);text-decoration:none;letter-spacing:.1px;
+  }
+  .hmenu-item:hover{background:var(--line-2);color:var(--ink)}
+  .hmenu-item.active{color:var(--ink);font-weight:700;background:var(--line-2);
+    box-shadow:inset 3px 0 0 var(--info)}
+
+  @media (max-width:900px){
+    .hmenu-trigger{width:44px;height:44px;font-size:17px;border-radius:11px}
+    .hmenu-panel{padding-top:68px}
+    .bhead{padding:16px 16px 12px 64px;min-height:64px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 좌측 햄버거 메뉴 (전역 네비) ===== -->
+<div class="hmenu" id="hmenu">
+  <button type="button" class="hmenu-trigger" id="hmenuTrigger" aria-label="메뉴 열기">☰</button>
+  <nav class="hmenu-panel" id="hmenuPanel" aria-label="사이트 메뉴">
+    <a href="index.html" class="hmenu-item">대시보드</a>
+    <a href="reports.html" class="hmenu-item">분석 리포트</a>
+    <a href="bottom.html" class="hmenu-item active">BTC 바닥</a>
+  </nav>
+</div>
+<script>
+(function(){
+  "use strict";
+  var m=document.getElementById('hmenu'),
+      trg=document.getElementById('hmenuTrigger'),
+      panel=document.getElementById('hmenuPanel');
+  if(!m||!trg||!panel)return;
+  var closeTimer=null;
+  // 터치 탭의 합성 mouseenter→click이 메뉴를 열자마자 닫지 않게, 실제 입력 종류를 추적한다(reports.html과 같음).
+  var lastPointerType='mouse';
+  document.addEventListener('pointerdown', function(e){ lastPointerType=e.pointerType||'mouse'; }, true);
+  function openMenu(){ clearTimeout(closeTimer); m.classList.add('open'); }
+  function scheduleClose(){ clearTimeout(closeTimer); closeTimer=setTimeout(function(){m.classList.remove('open');},200); }
+  function hoverOpen(){ if(lastPointerType==='mouse') openMenu(); }
+  function hoverClose(){ if(lastPointerType==='mouse') scheduleClose(); }
+  trg.addEventListener('mouseenter', hoverOpen);
+  panel.addEventListener('mouseenter', hoverOpen);
+  trg.addEventListener('mouseleave', hoverClose);
+  panel.addEventListener('mouseleave', hoverClose);
+  trg.addEventListener('click', function(e){
+    e.stopPropagation();
+    if(m.classList.contains('open')) m.classList.remove('open'); else openMenu();
+  });
+  document.addEventListener('click', function(e){
+    if(!m.contains(e.target)) m.classList.remove('open');
+  });
+})();
+</script>
+
+<div class="bwrap">
+  <header class="bhead">
+    <h1>BTC 바닥 지표 지도</h1>
+    <span class="sub">매일 09:15 JST 갱신 · 지표 모니터링이며 매매 권유가 아닙니다</span>
+    <span class="asof" id="bAsof"></span>
+  </header>
+  <main class="bmain" id="bMain"><div class="bempty">불러오는 중…</div></main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  /* 데이터: 상대경로 우선(로컬 확인용 bottom_snapshot.html) → GitHub raw 폴백(index.html의 loadJSON과 같은 순서).
+     raw 파일은 BTC 대시보드 예약 작업이 매일 09:15 발행 뒤 한 번 ~/mtf-dash-data/bottom.html로 복사하고
+     com.mtf.push가 올린다. TradingView 자료를 뺀 공개본이다. */
+  var RAW="https://raw.githubusercontent.com/Cctamin/mtf-dash-data/main/";
+  var SOURCES=["bottom_snapshot.html", RAW+"bottom.html"];
+  var MARK="<title>BTC 지표 스냅샷 ";
+  var mainEl=document.getElementById('bMain'), asofEl=document.getElementById('bAsof');
+
+  function fetchText(u){
+    return fetch(u+(u.indexOf('?')>=0?'&':'?')+'_='+Date.now())
+      .then(function(r){ return r.ok?r.text():null; })
+      .then(function(t){ return (t && t.indexOf(MARK)>=0)?t:null; })   // 다른 페이지(404 안내 등)는 버린다
+      .catch(function(){ return null; });
+  }
+  function load(i){
+    if(i>=SOURCES.length)return Promise.resolve(null);
+    return fetchText(SOURCES[i]).then(function(t){ return t||load(i+1); });
+  }
+  function notReady(){
+    mainEl.innerHTML='<div class="bempty"><b>준비 중</b>'
+      +'<span>BTC 바닥 페이지를 아직 받지 못했습니다. 매일 09:15 JST에 갱신됩니다.</span></div>';
+  }
+
+  load(0).then(function(html){
+    if(!html){ notReady(); return; }
+    var m=html.match(/<title>BTC 지표 스냅샷 (\d{4}-\d{2}-\d{2})<\/title>/);
+    if(m) asofEl.textContent='기준일 '+m[1];
+    var f=document.createElement('iframe');
+    f.title='BTC 바닥 지표 지도';
+    // allow-same-origin 없음: 스냅샷의 스크립트는 이 사이트와 다른(불투명) 출처에서 돈다.
+    f.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
+    f.setAttribute('referrerpolicy','no-referrer');
+    f.srcdoc=html;
+    mainEl.innerHTML='';
+    mainEl.appendChild(f);
+  });
+})();
+</script>
+</body>
+</html>
