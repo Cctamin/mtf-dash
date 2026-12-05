@@ -2,246 +2,324 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>분석 리포트 · 밥값 트레이더</title>
-<style>
-  :root{
-    --paper:#FAFAF8;          /* 종이빛 배경 (순백 아님) */
-    --card:#FFFFFF;
-    --ink:#1c1c1a;            /* 본문 */
-    --ink-2:#55534d;          /* 보조 */
-    --ink-3:#8f8d86;          /* 흐림 */
-    --line:#E8E7E1;           /* 헤어라인 */
-    --line-2:#F0EFEA;
-    --up:#12855f;             /* 수익 / 상승(bull) */
-    --down:#c8324b;           /* 손실 / 하락(bear) */
-    --warn:#c47a00;           /* 주의 */
-    --info:#2f6db3;           /* 정보 */
-    --neutral:#b6b4ac;
-    --up-wash:#12855f1a;
-    --down-wash:#c8324b1a;
-    --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,monospace;
-    --sans:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Segoe UI",Roboto,sans-serif;
-  }
-  /* 리포트(iframe)가 OS 다크 설정을 자동 추종(report.html 자체 prefers-color-scheme)하므로,
-     사이드바/햄버거 크롬도 동일하게 따라가야 이음매에서 라이트↔다크가 어긋나지 않는다.
-     index.html은 다크 모드 자체가 없어(순수 라이트 고정) 여기선 적용 대상이 없다. */
-  @media (prefers-color-scheme: dark){
-    :root{
-      --paper:#141413;
-      --card:#1a1a19;
-      --ink:#f5f4ee;
-      --ink-2:#c3c2b7;
-      --ink-3:#8f8d84;
-      --line:#33322e;
-      --line-2:#2a2a27;
-      --up:#22a722;
-      --down:#e66767;
-      --warn:#c98500;
-      --info:#3987e5;
-      --neutral:#6f6d66;
-      --up-wash:#22a7221a;
-      --down-wash:#e667671a;
-    }
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0;height:100%}
-  body{
-    font-family:var(--sans);color:var(--ink);background:var(--paper);
-    -webkit-font-smoothing:antialiased;
-  }
-
-  /* ---------- 리포트 뷰어 레이아웃 ---------- */
-  .rwrap{display:flex;height:100vh;overflow:hidden}
-
-  .rsidebar{
-    width:300px;flex:0 0 auto;height:100vh;overflow-y:auto;
-    background:var(--card);border-right:1px solid var(--line);
-    padding:20px 0 20px;
-  }
-  .rsb-head{padding:0 20px 14px 44px;border-bottom:1px solid var(--line-2);margin-bottom:6px}
-  .rsb-head h1{font-size:14px;font-weight:700;margin:0 0 2px;letter-spacing:-.2px}
-  .rsb-head .sub{font-size:11px;color:var(--ink-3)}
-
-  .rlist{display:flex;flex-direction:column}
-  .ritem{
-    display:block;width:100%;text-align:left;border:none;background:none;cursor:pointer;
-    padding:12px 20px;border-bottom:1px solid var(--line-2);font-family:inherit;color:inherit;
-  }
-  .ritem:hover{background:var(--line-2)}
-  .ritem.active{background:var(--up-wash);box-shadow:inset 3px 0 0 var(--info)}
-  .ritem .rt-title{font-size:12.5px;font-weight:650;color:var(--ink);line-height:1.35;margin-bottom:3px}
-  .ritem .rt-date{font-size:10px;color:var(--ink-3);font-family:var(--mono);margin-bottom:4px}
-  .ritem .rt-sum{font-size:11px;color:var(--ink-2);line-height:1.42}
-  .rempty{padding:16px 20px;font-size:12px;color:var(--ink-3)}
-
-  .rmain{flex:1 1 0;height:100vh;min-width:0;position:relative;background:var(--paper)}
-  .rmain iframe{width:100%;height:100%;border:none;display:block;background:var(--paper)}
-  .rempty-main{display:flex;align-items:center;justify-content:center;height:100%;
-    color:var(--ink-3);font-size:12px}
-
-  /* ---------- 모바일 (≤900px): 사이드바 상단 접이형 → 세로 스택 ---------- */
-  @media (max-width:900px){
-    .rwrap{flex-direction:column;height:auto;min-height:100vh;overflow:visible}
-    .rsidebar{
-      width:100%;height:auto;max-height:38vh;
-      border-right:none;border-bottom:1px solid var(--line);
-    }
-    .rsb-head{padding:0 16px 12px 64px}
-    .rmain{height:62vh;min-height:420px}
-  }
-
-  /* ---------- 좌측 햄버거 메뉴 (전역 네비 · index.html 공용) ---------- */
-  .hmenu-trigger{
-    position:fixed;left:10px;top:10px;z-index:10000;
-    width:30px;height:30px;border:1px solid var(--line);border-radius:8px;
-    background:var(--card);color:var(--ink-3);font-size:14px;line-height:1;padding:0;
-    display:flex;align-items:center;justify-content:center;cursor:pointer;
-    opacity:.55;transition:opacity .18s ease,box-shadow .18s ease;
-    box-shadow:0 1px 4px rgba(0,0,0,.08);
-  }
-  .hmenu-trigger:hover,.hmenu.open .hmenu-trigger{opacity:1}
-  .hmenu-panel{
-    position:fixed;left:0;top:0;height:100vh;width:196px;z-index:9999;
-    background:var(--card);border-right:1px solid var(--line);
-    box-shadow:3px 0 18px rgba(0,0,0,.10);
-    padding:54px 0 20px;display:flex;flex-direction:column;gap:2px;
-    transform:translateX(-100%);transition:transform .2s ease;
-  }
-  .hmenu.open .hmenu-panel{transform:translateX(0)}
-  .hmenu-item{
-    display:block;padding:10px 20px;font-size:12.5px;font-weight:500;
-    color:var(--ink-2);text-decoration:none;letter-spacing:.1px;
-  }
-  .hmenu-item:hover{background:var(--line-2);color:var(--ink)}
-  .hmenu-item.active{color:var(--ink);font-weight:700;background:var(--line-2);
-    box-shadow:inset 3px 0 0 var(--info)}
-
-  /* 햄버거 트리거 터치 타깃 확대(30→44px, Apple HIG 최소 권장) — 모바일 전용.
-     반드시 base .hmenu-trigger 규칙 뒤에 위치해야 캐스케이드 순서상 덮어씀(위 900px 블록은
-     이 규칙보다 먼저 나와 있어 여기 두지 않으면 base 규칙에 밀려 무시된다). */
-  @media (max-width:900px){
-    .hmenu-trigger{width:44px;height:44px;font-size:17px;border-radius:11px}
-    .hmenu-panel{padding-top:68px}
-  }
-</style>
+<meta name="description" content="밥값 트레이더 분석 리포트 목록과 본문">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" id="deskFont" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<!-- 공통 스타일·스크립트는 desk.css / desk.js 한 곳에 있다 -->
+<link rel="stylesheet" href="desk.css">
 </head>
 <body>
+<div id="deskTop"></div>
 
-<!-- ===== 좌측 햄버거 메뉴 (전역 네비) ===== -->
-<div class="hmenu" id="hmenu">
-  <button type="button" class="hmenu-trigger" id="hmenuTrigger" aria-label="메뉴 열기">☰</button>
-  <nav class="hmenu-panel" id="hmenuPanel" aria-label="사이트 메뉴">
-    <a href="index.html" class="hmenu-item">대시보드</a>
-    <a href="reports.html" class="hmenu-item active">분석 리포트</a>
-    <a href="bottom.html" class="hmenu-item">BTC 바닥</a>
-  </nav>
-</div>
+<!-- ===== 목록: 왼쪽 표, 오른쪽에 고른 리포트 요약 ===== -->
+<main class="main g8" id="vList">
+  <section class="p ls"><h2>분석 리포트<span class="m" id="lsMeta">불러오는 중</span></h2>
+    <div class="b sc" style="padding:0" id="lsBody"><div class="g" style="padding:8px">불러오는 중…</div></div>
+  </section>
+  <section class="p pv"><h2>요약<span class="m">선택한 리포트</span></h2>
+    <div class="b sc" id="pvBody"><div class="g">—</div></div>
+  </section>
+</main>
+
+<!-- ===== 리포트 1편: 본문 파일은 그대로 두고 틀(차례·이동·곁 정보)만 그린다 ===== -->
+<main class="main g9" id="vRead" hidden>
+  <section class="p toc"><h2>차례</h2><div class="b sc" style="padding:0" id="tocBody"><div class="g" style="padding:6px">불러오는 중…</div></div></section>
+  <section class="p body"><h2>본문<span class="m">분석 리포트 · 표시용 문서. 라이브 주문 로직과 무관</span></h2>
+    <div class="b" style="padding:0;overflow:hidden" id="rpHost"></div></section>
+  <section class="p side"><h2>핵심 수치<span class="m" id="sdMeta"></span></h2>
+    <div class="b sc" id="sdBody"></div></section>
+</main>
+
+<script src="desk.js"></script>
 <script>
+/* ==========================================================================
+   분석 리포트 — 목록(reports/manifest.json) + 본문 보기
+   본문 파일(reports/*.html)은 건드리지 않는다. iframe 으로 싣고,
+   같은 출처라서 읽을 수 있는 범위에서 색만 데스크 톤으로 맞추고 차례를 뽑는다.
+   주소: reports.html = 목록, reports.html#<id> = 그 리포트.
+   ========================================================================== */
 (function(){
-  "use strict";
-  var m=document.getElementById('hmenu'),
-      trg=document.getElementById('hmenuTrigger'),
-      panel=document.getElementById('hmenuPanel');
-  if(!m||!trg||!panel)return;
-  var closeTimer=null;
-  // 터치 탭은 브라우저가 호환용으로 touchend 뒤에 mouseenter→click을 합성 발사한다.
-  // mouseenter가 먼저 열고, 뒤이은 click이 "이미 열림"으로 보고 즉시 닫아버려
-  // 실기기 탭에서 메뉴가 열리지 않는 버그가 생김 — pointerdown으로 실제 입력 종류를
-  // 추적해 마우스가 아닐 때는 호버-오픈을 건너뛴다.
-  var lastPointerType='mouse';
-  document.addEventListener('pointerdown', function(e){ lastPointerType=e.pointerType||'mouse'; }, true);
-  function openMenu(){ clearTimeout(closeTimer); m.classList.add('open'); }
-  function scheduleClose(){ clearTimeout(closeTimer); closeTimer=setTimeout(function(){m.classList.remove('open');},200); }
-  function hoverOpen(){ if(lastPointerType==='mouse') openMenu(); }
-  function hoverClose(){ if(lastPointerType==='mouse') scheduleClose(); }
-  trg.addEventListener('mouseenter', hoverOpen);
-  panel.addEventListener('mouseenter', hoverOpen);
-  trg.addEventListener('mouseleave', hoverClose);
-  panel.addEventListener('mouseleave', hoverClose);
-  trg.addEventListener('click', function(e){
-    e.stopPropagation();
-    if(m.classList.contains('open')) m.classList.remove('open'); else openMenu();
+"use strict";
+var D=window.Desk,u=D.u,esc=u.esc,$=u.$,setHTML=u.setHTML,setTxt=u.setTxt,signCls=u.signCls,sPct=u.sPct,fin=u.fin,trendKo=u.trendKo;
+var LIST,SEL=0,CUR=null,META={},REGD=null,TILES=[];
+var MQ=window.matchMedia?window.matchMedia('(max-width:900px)'):{matches:false};
+var HINT_LIST='줄을 누르면 오른쪽에 요약. Enter 로 본문 열기',HINT_READ='본문은 가운데 패널 안에서 스크롤. 왼쪽 차례를 누르면 그 절로';
+
+/* 목록 파일이 주는 경로만 연다 (reports/ 아래 html) */
+function okFile(f){return typeof f==='string'&&/^reports\/[A-Za-z0-9._\-]+\.html$/.test(f);}
+function byId(id){
+  if(!LIST)return -1;
+  for(var i=0;i<LIST.length;i++)if(LIST[i].id===id)return i;
+  return -1;
+}
+/* 결론 꼬리표: 목록에 verdict 가 있으면 그대로, 없으면 제목·한 줄 결론에 적힌 말을 그대로 옮긴다 */
+function verdict(m){
+  var t=String(m.title||''),s=String(m.summary||''),v=m.verdict?String(m.verdict):'';
+  if(!v){
+    if(/NO-GO/i.test(t))v='NO-GO';
+    else if(/기각/.test(t))v='기각';
+    else if(/운영 보고|월간/.test(t))v='운영 보고';
+    else if(/현행/.test(s))v='현행 유지';
+    else if(/기각/.test(s))v='기각';
+    else v='분석';
+  }
+  var c=/NO-GO|기각|중단/i.test(v)?'b-bad':(/현행|유지|채택/.test(v)?'b-ok':'b-info');
+  return '<span class="bd '+c+'">'+esc(v)+'</span>';
+}
+function shortTitle(t){return String(t||'').split(' — ')[0];}
+function volTxt(x){return x?(x.sec+'절 · 그림 '+x.fig+' · 표 '+x.tab):'';}
+
+/* 본문에서 요약에 쓸 것만 읽는다: TL;DR 첫 문단, 차례(h2), 분량 */
+function loadMeta(m){
+  if(META[m.id]!==undefined||!okFile(m.file))return Promise.resolve();
+  META[m.id]=null;
+  return D.fetchText(m.file).then(function(t){
+    if(!t)return;
+    var doc=new DOMParser().parseFromString(t,'text/html');
+    var p=doc.querySelector('.tldr p')||doc.querySelector('p.interp')||doc.querySelector('p:not(.sub)');
+    var tl=p?String(p.textContent||'').replace(/\s+/g,' ').trim():'';
+    if(tl.length>330)tl=tl.slice(0,330)+'…';
+    var toc=Array.prototype.map.call(doc.querySelectorAll('h2'),function(h){return String(h.textContent||'').replace(/\s+/g,' ').trim();});
+    META[m.id]={tldr:tl,toc:toc,sec:toc.length,fig:doc.querySelectorAll('svg').length,tab:doc.querySelectorAll('table').length,
+      kb:Math.max(1,Math.round((window.Blob?new Blob([t]).size:t.length)/1024))};
+    var cell=document.querySelector('td[data-vol="'+m.id+'"]');
+    if(cell)cell.textContent=volTxt(META[m.id]);
+    if(!CUR&&LIST&&LIST[SEL]&&LIST[SEL].id===m.id)renderPreview();
+    if(CUR===m.id)renderPk();
   });
-  document.addEventListener('click', function(e){
-    if(!m.contains(e.target)) m.classList.remove('open');
+}
+
+/* ---------- 목록 ---------- */
+function renderList(){
+  if(LIST===undefined)return;
+  if(LIST===null){
+    setHTML('lsMeta','<span class="down">목록을 읽지 못함</span>');
+    setHTML('lsBody','<div style="padding:6px"><div class="empty bad" style="min-height:160px"><b>목록을 불러오지 못했습니다.</b><span>리포트 목록 파일을 읽지 못함. 잠시 뒤 새로 고치면 다시 시도합니다. 리포트 본문 주소를 알면 직접 열 수 있습니다.</span></div></div>');
+    setHTML('pvBody','<div class="g">고를 리포트가 없음.</div>');
+    return;
+  }
+  if(!LIST.length){
+    setTxt('lsMeta','0편');
+    setHTML('lsBody','<div style="padding:6px"><div class="empty" style="min-height:160px"><b>등록된 리포트가 없습니다.</b><span>분석을 마치면 여기에 날짜순으로 쌓입니다. 대시보드는 F1.</span></div></div>');
+    setHTML('pvBody','<div class="g">고를 리포트가 없음.</div>');
+    return;
+  }
+  setTxt('lsMeta',LIST.length+'편, 최근 '+(LIST[0].date||'—'));
+  setHTML('lsBody','<table><thead class="stick"><tr><th style="padding-left:8px">날짜</th><th>제목과 한 줄 결론</th><th>결론</th><th class="r mh">분량</th></tr></thead><tbody>'
+    +LIST.map(function(m,i){
+      return '<tr data-id="'+esc(m.id)+'" aria-selected="'+(i===SEL)+'" tabindex="0"><td class="nw g">'+esc(m.date||'—')+'</td>'
+        +'<td><a class="tt" href="#'+encodeURIComponent(m.id)+'" style="color:inherit">'+esc(m.title||m.id)+'</a><span class="g">'+esc(m.summary||'')+'</span></td>'
+        +'<td class="nw">'+verdict(m)+'</td><td class="r nw g mh" data-vol="'+esc(m.id)+'">'+esc(volTxt(META[m.id]))+'</td></tr>';
+    }).join('')+'</tbody></table>');
+  renderPreview();
+}
+function renderPreview(){
+  if(!LIST||!LIST.length)return;
+  var m=LIST[SEL],x=META[m.id];
+  setHTML('pvBody','<span class="g">'+esc(m.date||'—')+(x?' · '+x.kb+'KB':'')+'</span> '+verdict(m)
+    +'<h3>'+esc(m.title||m.id)+'</h3><div class="y" style="white-space:normal">'+esc(m.summary||'')+'</div>'
+    +(x?((x.tldr?'<div class="hd">TL;DR 첫 문단</div><p>'+esc(x.tldr)+'</p>':'')
+        +(x.toc.length?'<div class="hd">차례</div><ol>'+x.toc.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ol>':''))
+      :'<div class="hd">TL;DR 첫 문단</div><p class="g">'+(META[m.id]===null?'본문을 읽는 중…':'')+'</p>')
+    +(okFile(m.file)?'<a class="go" href="#'+encodeURIComponent(m.id)+'"><b>Enter</b>본문 열기</a>':'<div class="g">본문 파일 경로가 올바르지 않아 열 수 없음.</div>'));
+}
+function select(i,focus){
+  if(!LIST||!LIST.length)return;
+  SEL=Math.max(0,Math.min(LIST.length-1,i));
+  var rows=document.querySelectorAll('#lsBody tr[data-id]');
+  Array.prototype.forEach.call(rows,function(r,k){r.setAttribute('aria-selected',String(k===SEL));});
+  if(focus&&rows[SEL]){rows[SEL].focus();if(rows[SEL].scrollIntoView)rows[SEL].scrollIntoView({block:'nearest'});}
+  renderPreview();
+}
+function open(i){
+  if(!LIST||!LIST[i]||!okFile(LIST[i].file))return;
+  location.hash=encodeURIComponent(LIST[i].id);
+}
+$('lsBody').addEventListener('click',function(e){
+  var tr=e.target.closest?e.target.closest('tr[data-id]'):null;if(!tr)return;
+  var i=byId(tr.getAttribute('data-id'));if(i<0)return;
+  if(e.target.closest('a.tt'))return;            /* 제목은 바로 본문으로 */
+  if(MQ.matches){open(i);return;}                 /* 좁은 화면에는 요약 칸이 없다 */
+  select(i,false);
+});
+$('lsBody').addEventListener('dblclick',function(e){
+  var tr=e.target.closest?e.target.closest('tr[data-id]'):null;if(tr)open(byId(tr.getAttribute('data-id')));
+});
+
+/* ---------- 본문 보기 ---------- */
+var SKIN=':root,:root[data-theme="dark"],:root:not([data-theme="light"]){--bull:#2EE67A;--neut:#FFE14A;--bear:#FF4B4B;--bull-rgb:46,230,122;--bear-rgb:255,75,75;--series-1:#5CC8FF;'
+  +'--surface:#000;--surface-2:#101010;--card:#000;--text-primary:#F2F2F2;--text-secondary:#C4C4C4;--text-muted:#9A9A9A;--border:#2A2A2A;--grid:#1C1C1C;--ok:#2EE67A;--bad:#FF4B4B}'
+  +'html,body{background:#000!important}body{font-family:"IBM Plex Sans KR","IBM Plex Sans Condensed",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif!important}'
+  +'.wrap{max-width:860px!important;padding-top:14px!important}h2{scroll-margin-top:8px}'
+  +'html{scrollbar-color:#2A2A2A #000}a{color:#5CC8FF}';
+function renderPk(){
+  var i=byId(CUR),pk=$('pkHost');if(!pk)return;
+  if(i<0){pk.innerHTML='';return;}
+  var m=LIST[i],n=LIST.length,nx=LIST[(i+1)%n],pv=LIST[(i-1+n)%n],x=META[m.id];
+  pk.innerHTML='<nav class="pk rp" aria-label="리포트 이동"><a href="#" class="back"><b>Esc</b>목록</a>'
+    +'<a class="on" aria-current="page" href="#'+encodeURIComponent(m.id)+'"><b>'+(i+1)+'/'+n+'</b>'+esc(shortTitle(m.title||m.id))+'</a>'
+    +(n>1?'<a href="#'+encodeURIComponent(nx.id)+'"><b>J</b>다음: '+esc(shortTitle(nx.title||nx.id))+'</a>':'')
+    +(n>2?'<a href="#'+encodeURIComponent(pv.id)+'"><b>K</b>이전: '+esc(shortTitle(pv.title||pv.id))+'</a>':'')
+    +'<span>'+esc(m.date||'—')+' 작성'+(x?' · '+esc(volTxt(x)):'')+'</span></nav>';
+}
+function renderSide(){
+  var i=byId(CUR);if(i<0)return;
+  var m=LIST[i],h='';
+  setTxt('sdMeta',m.date?'작성 '+m.date:'');
+  if(TILES.length){
+    h+='<div class="kt">'+TILES.map(function(t){
+      return '<div><span class="k">'+esc(t.k)+'</span><span class="v '+t.c+'">'+esc(t.v)+'</span><span class="n">'+esc(t.n)+'</span></div>';
+    }).join('')+'</div><div class="note">리포트 안의 요약 칸을 그대로 옮김. 작성 시점의 값.</div>';
+  }else h+='<div class="g">이 리포트에는 요약 칸이 없음. 본문 TL;DR 을 볼 것.</div>';
+  var run=D.REG?D.regimeRun():null,tk=run?trendKo(run.r):null;
+  h+='<div class="hd">그때와 지금</div><dl class="kv"><dt>리포트 작성일</dt><dd>'+esc(m.date||'—')+'</dd>'
+    +'<dt>지금 일봉 레짐</dt><dd'+(tk?' class="'+tk.cls+'"':'')+'>'+(tk?tk.g+' '+tk.t+' '+run.n+'일째':'—')+'</dd>'
+    +'<dt>종가 vs SMA20</dt><dd class="'+(REGD&&fin(REGD.close_vs_sma20_pct)?signCls(REGD.close_vs_sma20_pct):'')+'">'+(REGD&&fin(REGD.close_vs_sma20_pct)?esc(sPct(REGD.close_vs_sma20_pct)):'—')+'</dd>'
+    +'<dt>SMA20 vs SMA50</dt><dd class="'+(REGD&&fin(REGD.sma20_vs_sma50_pct)?signCls(REGD.sma20_vs_sma50_pct):'')+'">'+(REGD&&fin(REGD.sma20_vs_sma50_pct)?esc(sPct(REGD.sma20_vs_sma50_pct)):'—')+'</dd></dl>'
+    +'<div class="note">리포트는 쓴 날의 상태로 고정. 위 줄만 지금 값으로 바뀜.</div>';
+  var others=LIST.filter(function(x){return x.id!==m.id;});
+  if(others.length){
+    h+='<div class="hd">다른 리포트</div><table class="hv"><tbody>'+others.map(function(x){
+      return '<tr><td class="g">'+esc(String(x.date||'').slice(5).replace('-','/'))+'</td><td class="wrap"><a href="#'+encodeURIComponent(x.id)+'">'+esc(shortTitle(x.title||x.id))+'</a></td></tr>';
+    }).join('')+'</tbody></table>';
+  }
+  h+='<div class="hd">읽을 때</div><div class="g" style="white-space:normal">표본이 작은 칸은 참고만. 수치는 같은 조건의 과거 빈도이며 예언이 아님. 표시용 문서이고 라이브 주문 로직과 무관.</div>';
+  setHTML('sdBody',h);
+}
+function setToc(items){
+  var el=$('tocBody');
+  el.innerHTML='';
+  if(!items){el.innerHTML='<div class="g" style="padding:6px;white-space:normal">차례를 읽지 못함. 본문은 가운데에서 그대로 볼 수 있음.</div>';return;}
+  items.forEach(function(it,k){
+    var a=document.createElement('a');
+    a.href='#';a.textContent=it.t;if(k===0)a.className='on';
+    a.addEventListener('click',function(e){
+      e.preventDefault();
+      try{if(it.el)it.el.scrollIntoView({block:'start'});else it.win.scrollTo(0,0);}catch(err){}
+      mark(k);
+    });
+    el.appendChild(a);
   });
-})();
-</script>
-
-<!-- ===== 리포트 뷰어 ===== -->
-<div class="rwrap">
-  <aside class="rsidebar">
-    <div class="rsb-head">
-      <h1>분석 리포트</h1>
-      <div class="sub">레짐 · 방향성 심층 분석</div>
-    </div>
-    <div class="rlist" id="rList"><div class="rempty">불러오는 중…</div></div>
-  </aside>
-  <main class="rmain" id="rMain"><div class="rempty-main">리포트를 선택하세요</div></main>
-</div>
-
-<script>
-(function(){
-  "use strict";
-  var listEl=document.getElementById('rList'), mainEl=document.getElementById('rMain');
-  var REPORTS=[];
-  var ESC_MAP={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
-  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return ESC_MAP[c];});}
-
-  function render(){
-    if(!REPORTS.length){
-      listEl.innerHTML='<div class="rempty">등록된 리포트가 없습니다.</div>';
-      return;
+}
+function mark(k){
+  Array.prototype.forEach.call($('tocBody').querySelectorAll('a'),function(a,i){a.className=(i===k?'on':'');});
+}
+function frameKeys(e){
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='Escape'){location.hash='';}
+  else if(e.key==='j'||e.key==='J'){step(1);}
+  else if(e.key==='k'||e.key==='K'){step(-1);}
+}
+function onFrameLoad(fr){
+  var doc,win;
+  try{doc=fr.contentDocument;win=fr.contentWindow;if(!doc||!doc.body)throw 0;}catch(e){TILES=[];setToc(null);renderSide();return;}
+  /* 본문 안의 링크로 다른 리포트로 넘어갔으면 틀도 따라간다 */
+  try{
+    var base=String(win.location.pathname||'').split('/').pop();
+    for(var i=0;i<LIST.length;i++){
+      if(okFile(LIST[i].file)&&LIST[i].file.split('/').pop()===base&&LIST[i].id!==CUR){
+        CUR=LIST[i].id;
+        if(history.replaceState)history.replaceState(null,'','#'+encodeURIComponent(CUR));
+        break;
+      }
     }
-    listEl.innerHTML=REPORTS.map(function(r){
-      return '<button type="button" class="ritem" data-id="'+esc(r.id)+'">'+
-        '<div class="rt-title">'+esc(r.title)+'</div>'+
-        '<div class="rt-date">'+esc(r.date)+'</div>'+
-        '<div class="rt-sum">'+esc(r.summary||'')+'</div></button>';
-    }).join('');
-    listEl.querySelectorAll('.ritem').forEach(function(btn){
-      btn.addEventListener('click', function(){ selectReport(btn.getAttribute('data-id'), true); });
-    });
+  }catch(e2){}
+  try{
+    doc.documentElement.setAttribute('data-theme','dark');
+    var font=document.getElementById('deskFont');
+    if(font){var l=doc.createElement('link');l.rel='stylesheet';l.href=font.href;doc.head.appendChild(l);}
+    var st=doc.createElement('style');st.textContent=SKIN;doc.head.appendChild(st);
+    doc.addEventListener('keydown',frameKeys);
+  }catch(e3){}
+  var hs=Array.prototype.slice.call(doc.querySelectorAll('h2'));
+  var items=[{t:doc.querySelector('.tldr')?'TL;DR':'맨 위',el:null,win:win}].concat(hs.map(function(h){
+    return{t:String(h.textContent||'').replace(/\s+/g,' ').trim(),el:h};
+  }));
+  setToc(items);
+  var tick=null;
+  win.addEventListener('scroll',function(){
+    if(tick)return;
+    tick=setTimeout(function(){
+      tick=null;
+      var k=0;
+      for(var i=0;i<hs.length;i++){if(hs[i].getBoundingClientRect().top<90)k=i+1;}
+      mark(k);
+    },80);
+  });
+  TILES=Array.prototype.slice.call((doc.querySelector('.grid-tiles')||doc).querySelectorAll('.tile'),0,6).map(function(t){
+    var v=t.querySelector('.v'),k=t.querySelector('.k'),n=t.querySelector('.ci');
+    var vc=v?String(v.className||''):'';
+    return{k:k?String(k.textContent||'').trim():'',v:v?String(v.textContent||'').trim():'',n:n?String(n.textContent||'').trim():'',
+      c:/\bbull\b/.test(vc)?'up':(/\bbear\b/.test(vc)?'down':(/\bneut\b/.test(vc)?'y':''))};
+  }).filter(function(t){return t.v;});
+  renderPk();renderSide();
+}
+function showReport(id){
+  var i=byId(id);
+  CUR=id;TILES=[];
+  var m=LIST[i],host=$('rpHost');
+  host.innerHTML='';
+  $('tocBody').innerHTML='<div class="g" style="padding:6px">불러오는 중…</div>';
+  var fr=document.createElement('iframe');
+  fr.title=m.title||m.id;fr.setAttribute('loading','eager');
+  fr.addEventListener('load',function(){onFrameLoad(fr);});
+  fr.src=m.file;
+  host.appendChild(fr);
+  document.title=shortTitle(m.title||m.id)+' · 분석 리포트';
+  renderPk();renderSide();loadMeta(m);
+}
+function step(d){
+  var i=byId(CUR);if(i<0||!LIST.length)return;
+  var n=LIST.length;location.hash=encodeURIComponent(LIST[(i+d+n)%n].id);
+}
+
+/* ---------- 화면 전환 ---------- */
+function route(){
+  var id='';
+  try{id=decodeURIComponent(location.hash.replace(/^#/,''));}catch(e){id='';}
+  var i=(LIST&&id)?byId(id):-1,read=(i>=0&&okFile(LIST[i].file));
+  $('vList').hidden=read;$('vRead').hidden=!read;
+  if(read){
+    D.setHint(HINT_READ);
+    if(CUR!==id)showReport(id);
+  }else{
+    if(CUR){var k=byId(CUR);if(k>=0)SEL=k;}
+    CUR=null;$('rpHost').innerHTML='';$('pkHost').innerHTML='';
+    document.title='분석 리포트 · 밥값 트레이더';
+    D.setHint(HINT_LIST);
+    renderList();
   }
-
-  function selectReport(id, updateHash){
-    var r=null;
-    for(var i=0;i<REPORTS.length;i++){ if(REPORTS[i].id===id){ r=REPORTS[i]; break; } }
-    if(!r)return;
-    listEl.querySelectorAll('.ritem').forEach(function(b){
-      b.classList.toggle('active', b.getAttribute('data-id')===id);
-    });
-    mainEl.innerHTML='<iframe src="'+esc(r.file)+'" title="'+esc(r.title)+'" loading="lazy"></iframe>';
-    if(updateHash && location.hash.slice(1)!==id){ location.hash=id; }
+}
+window.addEventListener('hashchange',route);
+D.keyHook=function(e){
+  var k=e.key||'';
+  if(CUR){
+    if(k==='Escape'){location.hash='';return true;}
+    if(k==='j'||k==='J'){step(1);return true;}
+    if(k==='k'||k==='K'){step(-1);return true;}
+    return false;
   }
+  if(!LIST||!LIST.length)return false;
+  if(k==='ArrowDown'||k==='j'||k==='J'){select(SEL+1,true);return true;}
+  if(k==='ArrowUp'||k==='k'||k==='K'){select(SEL-1,true);return true;}
+  if(k==='Enter'){open(SEL);return true;}
+  return false;
+};
 
-  function activeId(){
-    var el=listEl.querySelector('.ritem.active');
-    return el?el.getAttribute('data-id'):null;
-  }
-
-  function applyHash(){
-    var id=location.hash.replace(/^#/,'');
-    var exists=false;
-    for(var i=0;i<REPORTS.length;i++){ if(REPORTS[i].id===id){ exists=true; break; } }
-    if(exists){ if(activeId()!==id) selectReport(id,false); }
-    else if(REPORTS.length && !activeId()){ selectReport(REPORTS[0].id,false); }
-  }
-
-  window.addEventListener('hashchange', applyHash);
-
-  fetch('reports/manifest.json?_='+Date.now())
-    .then(function(r){ return r.ok?r.json():null; })
-    .then(function(j){
-      REPORTS=(j&&Array.isArray(j.reports))?j.reports:[];
-      render();
-      applyHash();
-    })
-    .catch(function(){
-      listEl.innerHTML='<div class="rempty">manifest.json 로드 실패</div>';
-    });
+D.mount({screen:'reports',hint:HINT_LIST});
+D.onData(function(kind){if(kind==='regime'&&CUR)renderSide();});
+D.start();
+D.loadManifest().then(function(list){
+  LIST=list;
+  route();
+  if(LIST)LIST.reduce(function(p,m){return p.then(function(){return loadMeta(m);});},Promise.resolve());
+});
+D.loadJSON('regime_detail.json').then(function(j){if(j){REGD=j;if(CUR)renderSide();}});
 })();
 </script>
 </body>

@@ -2,178 +2,267 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>BTC 바닥 · 밥값 트레이더</title>
-<style>
-  /* reports.html과 같은 셸(종이빛 · OS 다크 추종). 본문은 BTC 지표 스냅샷 한 파일을 iframe으로 띄운다. */
-  :root{
-    --paper:#FAFAF8;
-    --card:#FFFFFF;
-    --ink:#1c1c1a;
-    --ink-2:#55534d;
-    --ink-3:#8f8d86;
-    --line:#E8E7E1;
-    --line-2:#F0EFEA;
-    --info:#2f6db3;
-    --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,monospace;
-    --sans:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Segoe UI",Roboto,sans-serif;
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --paper:#141413;
-      --card:#1a1a19;
-      --ink:#f5f4ee;
-      --ink-2:#c3c2b7;
-      --ink-3:#8f8d84;
-      --line:#33322e;
-      --line-2:#2a2a27;
-      --info:#3987e5;
-    }
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0;height:100%}
-  body{
-    font-family:var(--sans);color:var(--ink);background:var(--paper);
-    -webkit-font-smoothing:antialiased;
-  }
-
-  /* ---------- 레이아웃: 얇은 머리줄 + 본문 iframe ---------- */
-  .bwrap{display:flex;flex-direction:column;height:100vh}
-  .bhead{
-    flex:0 0 auto;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;
-    padding:14px 20px 12px 56px;background:var(--card);border-bottom:1px solid var(--line);
-  }
-  .bhead h1{font-size:14px;font-weight:700;margin:0;letter-spacing:-.2px}
-  .bhead .sub{font-size:11px;color:var(--ink-3)}
-  .bhead .asof{font-size:11px;color:var(--ink-2);font-family:var(--mono)}
-  .bmain{flex:1 1 0;min-height:0;position:relative;background:var(--paper)}
-  .bmain iframe{width:100%;height:100%;border:none;display:block;background:var(--paper)}
-  .bempty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:100%;
-    color:var(--ink-3);font-size:12px;text-align:center;padding:0 24px}
-  .bempty b{color:var(--ink-2);font-size:13px}
-
-  /* ---------- 좌측 햄버거 메뉴 (전역 네비 · reports.html과 같은 규칙) ---------- */
-  .hmenu-trigger{
-    position:fixed;left:10px;top:10px;z-index:10000;
-    width:30px;height:30px;border:1px solid var(--line);border-radius:8px;
-    background:var(--card);color:var(--ink-3);font-size:14px;line-height:1;padding:0;
-    display:flex;align-items:center;justify-content:center;cursor:pointer;
-    opacity:.55;transition:opacity .18s ease,box-shadow .18s ease;
-    box-shadow:0 1px 4px rgba(0,0,0,.08);
-  }
-  .hmenu-trigger:hover,.hmenu.open .hmenu-trigger{opacity:1}
-  .hmenu-panel{
-    position:fixed;left:0;top:0;height:100vh;width:196px;z-index:9999;
-    background:var(--card);border-right:1px solid var(--line);
-    box-shadow:3px 0 18px rgba(0,0,0,.10);
-    padding:54px 0 20px;display:flex;flex-direction:column;gap:2px;
-    transform:translateX(-100%);transition:transform .2s ease;
-  }
-  .hmenu.open .hmenu-panel{transform:translateX(0)}
-  .hmenu-item{
-    display:block;padding:10px 20px;font-size:12.5px;font-weight:500;
-    color:var(--ink-2);text-decoration:none;letter-spacing:.1px;
-  }
-  .hmenu-item:hover{background:var(--line-2);color:var(--ink)}
-  .hmenu-item.active{color:var(--ink);font-weight:700;background:var(--line-2);
-    box-shadow:inset 3px 0 0 var(--info)}
-
-  @media (max-width:900px){
-    .hmenu-trigger{width:44px;height:44px;font-size:17px;border-radius:11px}
-    .hmenu-panel{padding-top:68px}
-    .bhead{padding:16px 16px 12px 64px;min-height:64px}
-  }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BTC 바닥·탈출 지표 지도 · 밥값 트레이더</title>
+<meta name="description" content="BTC 바닥·탈출 지표 지도 — 지표 모니터링이며 매매 권유가 아닙니다">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<!-- 공통 스타일·스크립트는 desk.css / desk.js 한 곳에 있다 -->
+<link rel="stylesheet" href="desk.css">
 </head>
 <body>
+<div id="deskTop"></div>
 
-<!-- ===== 좌측 햄버거 메뉴 (전역 네비) ===== -->
-<div class="hmenu" id="hmenu">
-  <button type="button" class="hmenu-trigger" id="hmenuTrigger" aria-label="메뉴 열기">☰</button>
-  <nav class="hmenu-panel" id="hmenuPanel" aria-label="사이트 메뉴">
-    <a href="index.html" class="hmenu-item">대시보드</a>
-    <a href="reports.html" class="hmenu-item">분석 리포트</a>
-    <a href="bottom.html" class="hmenu-item active">BTC 바닥</a>
-  </nav>
+<main class="main g10">
+<div class="col">
+  <section class="p bex"><h2>탈출 단계<span class="m">위험 신호가 쌓일수록 높음</span></h2>
+    <div class="b sc" id="bxExit"><div class="g">불러오는 중…</div></div></section>
+  <section class="p brc grow"><h2>회복 단계<span class="m">바닥 신호가 쌓일수록 높음</span></h2>
+    <div class="b sc" id="bxRec"><div class="g">불러오는 중…</div></div></section>
 </div>
-<script>
-(function(){
-  "use strict";
-  var m=document.getElementById('hmenu'),
-      trg=document.getElementById('hmenuTrigger'),
-      panel=document.getElementById('hmenuPanel');
-  if(!m||!trg||!panel)return;
-  var closeTimer=null;
-  // 터치 탭의 합성 mouseenter→click이 메뉴를 열자마자 닫지 않게, 실제 입력 종류를 추적한다(reports.html과 같음).
-  var lastPointerType='mouse';
-  document.addEventListener('pointerdown', function(e){ lastPointerType=e.pointerType||'mouse'; }, true);
-  function openMenu(){ clearTimeout(closeTimer); m.classList.add('open'); }
-  function scheduleClose(){ clearTimeout(closeTimer); closeTimer=setTimeout(function(){m.classList.remove('open');},200); }
-  function hoverOpen(){ if(lastPointerType==='mouse') openMenu(); }
-  function hoverClose(){ if(lastPointerType==='mouse') scheduleClose(); }
-  trg.addEventListener('mouseenter', hoverOpen);
-  panel.addEventListener('mouseenter', hoverOpen);
-  trg.addEventListener('mouseleave', hoverClose);
-  panel.addEventListener('mouseleave', hoverClose);
-  trg.addEventListener('click', function(e){
-    e.stopPropagation();
-    if(m.classList.contains('open')) m.classList.remove('open'); else openMenu();
-  });
-  document.addEventListener('click', function(e){
-    if(!m.contains(e.target)) m.classList.remove('open');
-  });
-})();
-</script>
-
-<div class="bwrap">
-  <header class="bhead">
-    <h1>BTC 바닥 지표 지도</h1>
-    <span class="sub">매일 09:15 JST 갱신 · 지표 모니터링이며 매매 권유가 아닙니다</span>
-    <span class="asof" id="bAsof"></span>
-  </header>
-  <main class="bmain" id="bMain"><div class="bempty">불러오는 중…</div></main>
+<div class="col">
+  <section class="p pc"><h2>BTC 바닥·탈출 지표 지도<span class="tabs" role="tablist" id="bcTabs"><button type="button" role="tab" data-r="y4" aria-selected="true">4년</button><button type="button" role="tab" data-r="y1" aria-selected="false">52주</button><button type="button" role="tab" data-r="y8" aria-selected="false">8년</button></span><span class="m" id="bcMeta">확인 중</span></h2>
+    <p class="read" id="bcRead"><span class="g">불러오는 중…</span></p>
+    <div class="b fill" id="bcWrap"><div class="host" id="bcHost"></div></div>
+    <div id="bcBands"></div>
+    <div class="lgd" style="padding:4px 6px 5px;flex:0 0 auto" id="bcLgd" hidden><span><i style="background:#FF9E18"></i>가격 (로그)</span><span><i style="background:#5CC8FF"></i>200주선</span><span><i style="background:#F2F2F2"></i>50주선</span><span><i style="background:#9A9A9A"></i>CVDD</span><span><i class="sq" style="background:#FF4B4B"></i>탈출 4</span><span><i class="sq" style="background:#A35A00"></i>3</span><span><i class="sq" style="background:#6B5A00"></i>2</span><span><i class="sq" style="background:#5CC8FF"></i>회복 3</span><span><i class="sq" style="background:#1E7FA8"></i>2</span></div>
+  </section>
+  <section class="p ind grow"><h2><span id="bxIndT">지표</span><span class="m" id="bxCnt"></span></h2>
+    <div class="b sc" style="padding-top:0" id="bxInd"><div class="g" style="padding-top:4px">불러오는 중…</div></div></section>
 </div>
+<div class="col">
+  <section class="p ps"><h2>가격 구조<span class="m">종가 기준</span></h2><div class="b" id="bxPrice"><div class="g">—</div></div></section>
+  <section class="p kdp grow"><h2>일정<span class="m">KST</span></h2><div class="b sc" id="bxDates"><div class="g">—</div></div></section>
+  <section class="p aux"><h2>보조 지표와 시나리오 요소</h2><div class="b" id="bxAux"><div class="g">—</div></div></section>
+  <section class="p src"><h2>자료 출처<span class="m">마지막 수신</span></h2><div class="b" id="bxSrc"><div class="g">—</div></div></section>
+</div>
+</main>
 
+<script src="desk.js"></script>
 <script>
+/* ==========================================================================
+   BTC 바닥·탈출 지표 지도
+   자료는 매일 09:15 JST 에 갱신되는 스냅샷 한 장(그 안의 __SNAPSHOT__ 값).
+   숫자는 전부 스냅샷에서 읽는다. 받지 못하면 "준비 중".
+   ========================================================================== */
 (function(){
-  "use strict";
-  /* 데이터: 상대경로 우선(로컬 확인용 bottom_snapshot.html) → GitHub raw 폴백(index.html의 loadJSON과 같은 순서).
-     raw 파일은 BTC 대시보드 예약 작업이 매일 09:15 발행 뒤 한 번 ~/mtf-dash-data/bottom.html로 복사하고
-     com.mtf.push가 올린다. TradingView 자료를 뺀 공개본이다. */
-  var RAW="https://raw.githubusercontent.com/Cctamin/mtf-dash-data/main/";
-  var SOURCES=["bottom_snapshot.html", RAW+"bottom.html"];
-  var MARK="<title>BTC 지표 스냅샷 ";
-  var mainEl=document.getElementById('bMain'), asofEl=document.getElementById('bAsof');
+"use strict";
+var D=window.Desk,u=D.u,esc=u.esc,num=u.num,$=u.$,setHTML=u.setHTML,setTxt=u.setTxt,fin=u.fin,clamp=u.clamp,sPct=u.sPct;
+var RANGE='y4',RANGES={y4:1461,y1:364,y8:2922};
+var EX_COL={1:'#14331F',2:'#6B5A00',3:'#A35A00',4:'#FF4B4B'},RC_COL={0:'#141414',1:'#0F3A4D',2:'#1E7FA8',3:'#5CC8FF'};
+var HINT='지표 줄 위에 올리면 판정 기준. 매일 09:15 JST 갱신';
 
-  function fetchText(u){
-    return fetch(u+(u.indexOf('?')>=0?'&':'?')+'_='+Date.now())
-      .then(function(r){ return r.ok?r.text():null; })
-      .then(function(t){ return (t && t.indexOf(MARK)>=0)?t:null; })   // 다른 페이지(404 안내 등)는 버린다
-      .catch(function(){ return null; });
-  }
-  function load(i){
-    if(i>=SOURCES.length)return Promise.resolve(null);
-    return fetchText(SOURCES[i]).then(function(t){ return t||load(i+1); });
-  }
-  function notReady(){
-    mainEl.innerHTML='<div class="bempty"><b>준비 중</b>'
-      +'<span>BTC 바닥 페이지를 아직 받지 못했습니다. 매일 09:15 JST에 갱신됩니다.</span></div>';
-  }
+function md(s){return s?String(s).slice(5,10):'—';}
+function dist(v){return fin(v)?'<span class="'+(Number(v)<0?'down':'up')+'">종가 '+esc(sPct(v,1))+'</span>':'';}
+function kTxt(v){return v>=1e6?(v/1e6)+'M':(v>=1e3?(v/1e3)+'k':String(v));}
 
-  load(0).then(function(html){
-    if(!html){ notReady(); return; }
-    var m=html.match(/<title>BTC 지표 스냅샷 (\d{4}-\d{2}-\d{2})<\/title>/);
-    if(m) asofEl.textContent='기준일 '+m[1];
-    var f=document.createElement('iframe');
-    f.title='BTC 바닥 지표 지도';
-    // allow-same-origin 없음: 스냅샷의 스크립트는 이 사이트와 다른(불투명) 출처에서 돈다.
-    f.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
-    f.setAttribute('referrerpolicy','no-referrer');
-    f.srcdoc=html;
-    mainEl.innerHTML='';
-    mainEl.appendChild(f);
+/* ---------- 가격 지도 (로그 축) ---------- */
+function series(){
+  var H=D.snapHistory();if(!H)return null;
+  var ix=H.idx,rows=H.rows.slice(-RANGES[RANGE]);
+  function col(name){
+    var c=ix[name];
+    return rows.map(function(r){var v=(c==null||r[c]===''||r[c]==null)?NaN:Number(r[c]);return isFinite(v)&&v>0?v:NaN;});
+  }
+  function stage(name){
+    var c=ix[name];
+    return rows.map(function(r){var v=(c==null||r[c]==='')?NaN:Number(r[c]);return isFinite(v)?Math.round(v):null;});
+  }
+  return{d:rows.map(function(r){return r[0];}),p:col('price'),w50:col('wma50'),w200:col('wma200'),cv:col('cvdd'),ex:stage('exit_stage'),rc:stage('rec_stage')};
+}
+function bandSvg(st,cols,label){
+  var n=st.length,s='',i=0;
+  while(i<n){
+    var j=i;while(j<n&&st[j]===st[i])j++;
+    var c=cols[st[i]];
+    if(c)s+='<rect x="'+i+'" y="0" width="'+(j-i)+'" height="8" fill="'+c+'"/>';
+    i=j;
+  }
+  return '<div class="lbl" style="font-size:11px"><span>'+label+'</span></div><svg viewBox="0 0 '+n+' 8" width="100%" height="8" preserveAspectRatio="none" role="img" aria-label="'+label+' 변화">'+s+'</svg>';
+}
+function drawMap(){
+  var host=$('bcHost');
+  if(!D.SNAP)return;
+  var sr=series();
+  if(!sr||sr.d.length<2){setHTML(host,'<div class="g" style="padding:6px">이력이 아직 없음</div>');setHTML('bcBands','');return;}
+  var W=host.clientWidth,H=host.clientHeight;if(W<160||H<100)return;
+  var n=sr.d.length,L=2,R=46,T=6,B=16,lo=Infinity,hi=-Infinity;
+  [sr.p,sr.w50,sr.w200,sr.cv].forEach(function(a){a.forEach(function(v){if(v===v){lo=Math.min(lo,v);hi=Math.max(hi,v);}});});
+  if(!isFinite(lo)||hi<=lo){setHTML(host,'<div class="g" style="padding:6px">이력이 아직 없음</div>');return;}
+  var l0=Math.log(lo*0.94),l1=Math.log(hi*1.06);
+  function X(i){return L+(W-L-R)*i/(n-1);}
+  function Y(v){return T+(H-T-B)*(1-(Math.log(v)-l0)/(l1-l0));}
+  var s='';
+  /* 가로 격자: 1·2·5 단위 */
+  var e0=Math.floor(Math.log(lo)/Math.LN10),e1=Math.ceil(Math.log(hi)/Math.LN10),lastY=1e9;
+  for(var e=e0;e<=e1;e++){
+    [1,2,5].forEach(function(m){
+      var v=m*Math.pow(10,e);if(v<lo*0.94||v>hi*1.06)return;
+      var y=Y(v);if(Math.abs(y-lastY)<14)return;lastY=y;
+      s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="#1C1C1C"/><text x="'+(W-R+5)+'" y="'+(y+3.5).toFixed(1)+'" font-size="10" fill="#9A9A9A">'+kTxt(v)+'</text>';
+    });
+  }
+  /* 세로 격자: 해 경계 (52주는 두 달마다) */
+  var lastX=-99;
+  for(var i=1;i<n;i++){
+    var a=sr.d[i-1],b=sr.d[i],lab=null;
+    if(RANGE==='y1'){if(a.slice(5,7)!==b.slice(5,7)&&(Number(b.slice(5,7))%2===1))lab=Number(b.slice(5,7))+'월';}
+    else if(a.slice(0,4)!==b.slice(0,4))lab=b.slice(0,4);
+    if(lab){
+      var x=X(i);
+      s+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#1C1C1C"/>';
+      if(x-lastX>34&&x<W-R-24){s+='<text x="'+(x+2).toFixed(1)+'" y="'+(H-4)+'" font-size="10" fill="#9A9A9A">'+lab+'</text>';lastX=x;}
+    }
+  }
+  var stp=Math.max(1,Math.floor(n/Math.max(200,W-L-R)));
+  function path(arr){
+    var d='',pen=false;
+    for(var k=0;k<n;k++){
+      if(k%stp!==0&&k!==n-1)continue;
+      var v=arr[k];
+      if(v!==v){pen=false;continue;}
+      d+=(pen?'L':'M')+X(k).toFixed(1)+','+Y(v).toFixed(1);pen=true;
+    }
+    return d;
+  }
+  s+='<path d="'+path(sr.cv)+'" fill="none" stroke="#9A9A9A" stroke-dasharray="1 3"/>'
+    +'<path d="'+path(sr.w200)+'" fill="none" stroke="#5CC8FF" stroke-width="1.2"/>'
+    +'<path d="'+path(sr.w50)+'" fill="none" stroke="#F2F2F2" stroke-dasharray="4 3"/>'
+    +'<path d="'+path(sr.p)+'" fill="none" stroke="#FF9E18" stroke-width="1.5" stroke-linejoin="round"/>';
+  var lp=NaN;for(var q=n-1;q>=0;q--){if(sr.p[q]===sr.p[q]){lp=sr.p[q];break;}}
+  if(lp===lp){
+    var ly=clamp(Y(lp),T+8,H-B-8);
+    s+='<rect x="'+(W-R+1)+'" y="'+(ly-8).toFixed(1)+'" width="'+(R-2)+'" height="16" fill="#FFE14A"/><text x="'+(W-R+5)+'" y="'+(ly+3.5).toFixed(1)+'" font-size="10" fill="#000" font-weight="700">'+num(lp,0)+'</text>';
+  }
+  s+='<line class="xh" x1="0" x2="0" y1="'+T+'" y2="'+(H-B)+'" stroke="#5CC8FF" visibility="hidden"/>';
+  setHTML(host,'<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="BTC 가격(로그)과 200주선, 50주선, CVDD. '+esc(sr.d[0])+' ~ '+esc(sr.d[n-1])+'">'+s+'</svg>');
+  setHTML('bcBands','<div style="padding:0 '+R+'px 0 '+L+'px">'+bandSvg(sr.ex,EX_COL,'탈출 단계')+bandSvg(sr.rc,RC_COL,'회복 단계')+'</div>');
+  host.__m={sr:sr,L:L,R:R,W:W,n:n};
+  if(!host.__wired){
+    host.__wired=true;
+    host.addEventListener('mousemove',function(ev){
+      var m=host.__m,xh=host.querySelector('.xh');if(!m||!xh)return;
+      var r=host.getBoundingClientRect(),k=Math.round((ev.clientX-r.left-m.L)/(m.W-m.L-m.R)*(m.n-1));
+      if(k<0||k>=m.n){xh.setAttribute('visibility','hidden');D.setHint(HINT);return;}
+      var x=m.L+(m.W-m.L-m.R)*k/(m.n-1),z=m.sr;
+      xh.setAttribute('x1',x);xh.setAttribute('x2',x);xh.setAttribute('visibility','visible');
+      function f(v){return v===v?num(v,0):'—';}
+      D.setHint(z.d[k]+'  가격 '+f(z.p[k])+' · 50주선 '+f(z.w50[k])+' · 200주선 '+f(z.w200[k])+' · CVDD '+f(z.cv[k])
+        +' · 탈출 '+(z.ex[k]==null?'—':z.ex[k])+'단계 · 회복 '+(z.rc[k]==null?'—':z.rc[k])+'단계');
+    });
+    host.addEventListener('mouseleave',function(){
+      var xh=host.querySelector('.xh');if(xh)xh.setAttribute('visibility','hidden');
+      D.setHint(HINT);
+    });
+  }
+}
+
+/* ---------- 오른쪽 칸 ---------- */
+function priceHTML(L){
+  var p=L.price||{},a=L.aux||{},rows='';
+  function row(k,v,note,cls){rows+='<tr><td class="'+(cls||'g')+'">'+k+'</td><td class="r">'+v+'</td><td class="r g">'+(note||'')+'</td></tr>';}
+  function val(o){return o&&fin(o.value)?num(o.value,0):'—';}
+  row('일봉 종가','<b>'+val(p.daily_close)+'</b>',esc(md((p.daily_close||{}).date)));
+  row('주봉 / 월봉 종가','<b>'+val(p.weekly_close)+' / '+val(p.monthly_close)+'</b>',esc(md((p.weekly_close||{}).date)));
+  var d50=(p.dma50||{}).value,d200=(p.dma200||{}).value;
+  row('50일선 / 200일선','<b>'+val(p.dma50)+' / '+val(p.dma200)+'</b>',(fin(d50)&&fin(d200))?(Number(d50)<Number(d200)?'<span class="down">50일선이 아래</span>':'<span class="up">50일선이 위</span>'):'');
+  var w=p.wma50||{},wn=[];
+  if(fin(w.slope4w_pct))wn.push('4주 '+esc(sPct(w.slope4w_pct,1)));
+  if(fin(p.weeks_below_50w)&&Number(p.weeks_below_50w)>0)wn.push(esc(p.weeks_below_50w)+'주 하회');
+  row('50주선','<b>'+val(w)+'</b>',wn.length?'<span class="'+(Number(w.slope4w_pct)<0||Number(p.weeks_below_50w)>0?'down':'up')+'">'+wn.join(', ')+'</span>':'');
+  row('200주선','<b>'+val(a.wma200)+'</b>',dist((a.wma200||{}).close_dist_pct));
+  row('실현가격','<b>'+val(a.realized)+'</b>',dist((a.realized||{}).close_dist_pct));
+  row('CVDD','<b>'+val(a.cvdd)+'</b>',dist((a.cvdd||{}).close_dist_pct)+((a.cvdd||{}).stale?' <span class="y">갱신 지연</span>':''));
+  (p.resistance||[]).slice().sort(function(x,y){return y.level-x.level;}).forEach(function(r){
+    row('저항',esc(num(r.level,0)),esc((r.kind||'')+' '+String(r.date||'').slice(0,7)),'down');
   });
+  (p.support||[]).slice().sort(function(x,y){return y.level-x.level;}).forEach(function(r){
+    row('지지',esc(num(r.level,0)),esc((r.kind||'')+' '+String(r.date||'').slice(0,7)),'up');
+  });
+  return '<table><tbody>'+rows+'</tbody></table>';
+}
+var WD=['일','월','화','수','목','금','토'];
+function datesHTML(L){
+  var kd=L.key_dates||[];
+  var now=new Date(D.now().getTime()+9*3600000),today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+  var rows=kd.map(function(k){
+    var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(k.date||''));if(!m)return '';
+    var t=Date.UTC(+m[1],+m[2]-1,+m[3]),dd=Math.round((t-today)/86400000);
+    if(dd<0)return '';
+    return '<tr'+(k.src?' data-tip="'+esc(k.label+' · 출처 '+k.src)+'"':'')+'><td><b>'+(+m[2])+'/'+(+m[3])+'</b> '+WD[new Date(t).getUTCDay()]+'</td><td class="r y">'+(dd===0?'오늘':'D−'+dd)
+      +'</td><td>'+esc(k.label||'')+'</td><td class="g mh">'+esc(k.time||'')+'</td></tr>';
+  }).join('');
+  return rows?'<table><tbody>'+rows+'</tbody></table>':'<div class="g">다가오는 일정 없음</div>';
+}
+function auxHTML(L){
+  var a=L.aux||{},pairs=[];
+  function add(k,v){pairs.push('<dt>'+k+'</dt><dd>'+v+'</dd>');}
+  if(a.mvrv_z&&fin(a.mvrv_z.value))add('MVRV-Z',esc(num(a.mvrv_z.value,2)));
+  if(a.nupl&&fin(a.nupl.value))add('NUPL',esc(num(a.nupl.value,2)));
+  if(a.fng&&fin(a.fng.value))add('공포탐욕',esc(a.fng.value)+(fin(a.fng.avg7)?' <span class="g">7일 '+esc(num(a.fng.avg7,1))+'</span>':''));
+  if(a.ath&&fin(a.ath.value))add('ATH 대비','<span class="'+(Number(a.ath.value)<0?'down':'up')+'">'+esc(sPct(a.ath.value,1))+'</span>'+(fin(a.ath.days_since)?' <span class="g">'+esc(a.ath.days_since)+'일</span>':''));
+  if(a.hy_oas&&fin(a.hy_oas.value))add('HY OAS',esc(num(a.hy_oas.value,2))+'%');
+  if(a.dominance&&fin(a.dominance.value))add('도미넌스','BTC '+esc(num(a.dominance.value,1))+'%'+(a.usdt_dominance&&fin(a.usdt_dominance.value)?' <span class="g">USDT '+esc(num(a.usdt_dominance.value,1))+'%</span>':''));
+  var h=pairs.length?'<dl class="kv k4">'+pairs.join('')+'</dl>':'<div class="g">—</div>';
+  var sc=(L.scenario||[]).map(function(t){return '<div class="g" style="white-space:normal">· '+esc(t)+'</div>';}).join('');
+  var fl=(L.flags||[]).map(function(f){return '<div class="'+(f.kind==='info'?'g':'y')+'" style="white-space:normal">· '+esc((f.indicator?f.indicator+': ':'')+(f.msg||''))+'</div>';}).join('');
+  return h+((sc||fl)?'<div class="sep">'+sc+fl+'</div>':'');
+}
+function srcHTML(L){
+  var s=L.sources||{},ks=Object.keys(s);
+  return (ks.length?'<div class="srcs">'+ks.map(function(k){
+      return '<span><b class="'+(s[k]&&s[k].ok?'up':'down')+'">●</b> '+esc(k)+' <span class="g">'+esc(md((s[k]||{}).last))+'</span></span>';
+    }).join('')+'</div>':'<div class="g">—</div>')
+    +'<div class="note" style="white-space:normal">'+esc(L.disclaimer||'지표 모니터링이며 매매 권유가 아닙니다.')+'</div>';
+}
+
+function render(){
+  if(!D.SNAP){
+    if(!D.snapTried)return;
+    setTxt('bcMeta','아직 받지 못함');
+    setHTML('bcRead','');
+    setHTML('bcHost','<div class="empty" style="margin:6px;min-height:200px"><b>준비 중</b><span>BTC 바닥 스냅샷을 아직 받지 못했습니다. 매일 09:15 JST에 갱신됩니다. 5분 뒤 다시 시도.</span><span>대시보드는 F1.</span></div>');
+    setHTML('bcBands','');$('bcLgd').hidden=true;
+    setHTML('bxExit',D.snapEmpty());
+    setHTML('bxRec',D.snapEmpty('스냅샷이 오면 회복 신호의 켜짐·꺼짐을 보여 줍니다.'));
+    setHTML('bxInd','<div class="g" style="padding-top:4px">스냅샷이 오면 지표와 52주 띠가 채워집니다.</div>');
+    setHTML('bxCnt','');
+    ['bxPrice','bxDates','bxAux','bxSrc'].forEach(function(id){setHTML(id,'<div class="g">—</div>');});
+    return;
+  }
+  var L=D.SNAP.latest,as=L.asof||{},gen=u.pdate(L.generated_at),late='';
+  if(gen){var hrs=(D.now()-gen)/3600000;if(hrs>=36)late=' <span class="y">갱신 '+Math.floor(hrs/24)+'일 지연</span>';}
+  setHTML('bcMeta','기준일 '+esc(as.date||'—')+(as.close_kst?' ('+esc(as.close_kst)+' 마감)':'')+'. 이 봇과 별개의 모니터링'+late);
+  setHTML('bcRead',esc(L.read||''));
+  $('bcLgd').hidden=false;
+  drawMap();
+  setHTML('bxExit',D.snapExitHTML());
+  setHTML('bxRec',D.snapRecHTML());
+  setTxt('bxIndT','지표 '+((L.indicators||[]).length)+'개');
+  setHTML('bxCnt',D.snapCountsHTML()+'. 오른쪽 띠 = 최근 52주');
+  setHTML('bxInd',D.snapIndHTML(true));
+  setHTML('bxPrice',priceHTML(L));
+  setHTML('bxDates',datesHTML(L));
+  setHTML('bxAux',auxHTML(L));
+  setHTML('bxSrc',srcHTML(L));
+}
+
+$('bcTabs').addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('button[data-r]'):null;if(!b)return;
+  Array.prototype.forEach.call(this.querySelectorAll('button'),function(x){x.setAttribute('aria-selected',String(x===b));});
+  RANGE=b.getAttribute('data-r');drawMap();
+});
+var rsT=null;
+window.addEventListener('resize',function(){clearTimeout(rsT);rsT=setTimeout(drawMap,120);});
+
+D.mount({screen:'bottom',hint:HINT});
+D.onData(function(kind){if(kind==='snap')render();});
+D.start();
+D.loadSnapshot().then(render);
+if(!D.PREVIEW)setInterval(function(){if(!D.SNAP)D.loadSnapshot().then(render);},330000);
 })();
 </script>
 </body>
